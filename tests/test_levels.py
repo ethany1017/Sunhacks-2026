@@ -29,7 +29,7 @@ def run_level(level: str, seed: int, duration: float, run_dir: Any, graph: Any, 
 
 
 def test_training_and_held_out_seeds_are_disjoint() -> None:
-    assert set(levels.TRAINING_SEEDS) == set(levels.HELD_OUT_SEEDS) == set(levels.LEVEL_IDS) == {"normal_day", "light_rain"}
+    assert set(levels.TRAINING_SEEDS) == set(levels.HELD_OUT_SEEDS) == set(levels.LEVEL_IDS) == {"normal_day", "light_rain", "busy_day"}
     train = {s for v in levels.TRAINING_SEEDS.values() for s in v}
     held = {s for v in levels.HELD_OUT_SEEDS.values() for s in v}
     assert not train & held
@@ -224,3 +224,11 @@ def test_controller_sees_the_level_and_weather(graph) -> None:
     with pytest.raises(ValueError):
         Simulation(level="haboob", graph=graph)
     sim.close()
+
+
+def test_busy_day_has_more_traffic_and_leaves_frozen_levels_alone():
+    from sim import levels
+    assert levels.LEVELS["normal_day"].get("demand_scale", 1.0) == 1.0
+    assert levels.LEVELS["light_rain"].get("demand_scale", 1.0) == 1.0
+    n = lambda lv: len(levels.build_scenario(lv, 31).flights)
+    assert n("busy_day") > 1.3 * n("normal_day")

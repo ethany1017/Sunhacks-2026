@@ -21,8 +21,10 @@ from sim.referee.limits import NM, RADAR_MIN_M, WAKE_NM
 ROOT = Path(__file__).resolve().parents[1]
 
 # -- seeds: one place, never mixed. Tune on TRAINING; grade on HELD_OUT only. ------------------------------------------
-TRAINING_SEEDS: Dict[str, List[int]] = {"normal_day": [1, 2, 3, 4, 5], "light_rain": [21, 22, 23, 24, 25]}
-HELD_OUT_SEEDS: Dict[str, List[int]] = {"normal_day": [9001, 9002, 9003], "light_rain": [9021, 9022, 9023]}
+TRAINING_SEEDS: Dict[str, List[int]] = {"normal_day": [1, 2, 3, 4, 5], "light_rain": [21, 22, 23, 24, 25],
+                                       "busy_day": [31, 32, 33, 34, 35]}
+HELD_OUT_SEEDS: Dict[str, List[int]] = {"normal_day": [9001, 9002, 9003], "light_rain": [9021, 9022, 9023],
+                                         "busy_day": [9031, 9032, 9033]}
 
 # -- traffic (same for both levels) ---------------------------------------------------------------------------------------
 DEFAULT_DURATION_S = 1500.0     # assumption: the 12-hour day below compressed to 25 min of scheduled traffic
@@ -89,6 +91,9 @@ LEVELS: Dict[str, Dict[str, Any]] = {
                                   # extra miles-in-trail (2 NM instead of 1 above the minimum); the Referee minimum is unchanged
     },
 }
+# Extra-traffic level (Ethan's request, 2026-11-15): Normal Day weather with 1.5x the traffic, so the agent has more planes
+# to manage. NOT part of levels-v1: normal_day and light_rain above, the Referee and the limits are unchanged.
+LEVELS["busy_day"] = dict(LEVELS["normal_day"], name="Busy Day", demand_scale=1.5)
 LEVEL_IDS = tuple(LEVELS)
 DAY_START_ZULU_H = 13           # 06:00 local Phoenix (MST, UTC-7, no DST) = 13:00Z
 
@@ -211,7 +216,7 @@ def build_scenario(level: str, seed: int, duration_s: Optional[float] = None, gr
     carry = {"arr": rng.random(), "dep": rng.random()}
     for i, h in enumerate(DAY_HOURS):
         for key, rate, out in (("arr", rates[h][0], arr_t), ("dep", rates[h][1], dep_t)):
-            carry[key] += rate * DEMAND_SCALE * seg / 3600.0
+            carry[key] += rate * DEMAND_SCALE * LEVELS[level].get("demand_scale", 1.0) * seg / 3600.0
             n = int(carry[key])
             carry[key] -= n
             out.extend(float(x) for x in i * seg + rng.uniform(0.0, seg, n))
